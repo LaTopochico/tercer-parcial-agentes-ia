@@ -7,6 +7,9 @@
 | Caso 3 | Financiera Impulso PyME | En proceso |
 
 Cada caso tiene: análisis en PDF, prompts, expedientes de prueba, flujo de n8n, hoja de Google Sheets y evidencias.
+
 5GM:
+
 María Fernanda Fuentes Hernández
+
 Andrea Melisa García Contreras
