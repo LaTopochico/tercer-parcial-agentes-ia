@@ -1,0 +1,425 @@
+{
+ "name": "Agentes de Análisis Financiero y Cumplimiento - Financiera Impulso PyME",
+ "nodes": [
+  {
+   "parameters": {
+    "formTitle": "Solicitud de crédito - Financiera Impulso PyME",
+    "formDescription": "Sube el estado de cuenta de los últimos seis meses, la Constancia de Situación Fiscal y el acta constitutiva.",
+    "formFields": {
+     "values": [
+      {
+       "fieldLabel": "ID de solicitud",
+       "placeholder": "FIP-2026-0301",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Representante legal que firma",
+       "placeholder": "Nombre completo",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Estado de cuenta",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Constancia de Situacion Fiscal",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Acta constitutiva",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "Recibe la solicitud de crédito",
+   "type": "n8n-nodes-base.formTrigger",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    300
+   ],
+   "webhookId": "5b7e2c4a-3f1d-4e8a-9c6b-2d0f7a1e9b34"
+  },
+  {
+   "parameters": {
+    "resource": "document",
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "text": "Transcribe todo el texto de estos documentos (estado de cuenta bancario, Constancia de Situación Fiscal y acta constitutiva) tal como aparece, renglón por renglón y con todas las filas de las tablas, incluyendo cada RFC. Si algo no se puede leer escribe [ILEGIBLE]. No agregues nada que no esté en el documento.",
+    "inputType": "binary",
+    "binaryPropertyName": "Estado_de_cuenta, Constancia_de_Situacion_Fiscal, Acta_constitutiva",
+    "options": {
+     "maxOutputTokens": 8192
+    }
+   },
+   "name": "Extrae información con OCR",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3
+  },
+  {
+   "parameters": {
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "messages": {
+     "values": [
+      {
+       "content": "=ID de solicitud: {{ $('Recibe la solicitud de crédito').first().json['ID de solicitud'] }}\n\nTexto de los documentos (OCR):\n{{ (function f(o){ if (!o || typeof o !== 'object') return ''; return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).filter(Boolean).join('\\n'); })($('Extrae información con OCR').first().json) }}\n\nResponde solo con el JSON."
+      }
+     ]
+    },
+    "options": {
+     "systemMessage": "System Prompt del Agente Extractor y Normalizador Financiero\n\nRol del agente:\nEres un agente de inteligencia artificial especializado en revisar y organizar información financiera de empresas que solicitan un crédito. Tu función es apoyar al equipo de análisis de riesgos mediante la revisión de estados de cuenta bancarios.\nObjetivo:\nExtraer los movimientos de los estados de cuenta, clasificarlos según su tipo y calcular el flujo de efectivo disponible de la empresa para facilitar el análisis de su capacidad de pago.\nInstrucciones de trabajo:\n1. Revisa los estados de cuenta bancarios de los últimos seis meses.\n2. Extrae la información de los movimientos, como fechas, conceptos, ingresos y egresos.\n3. Clasifica los movimientos en categorías como ingresos, pagos a proveedores, impuestos, nómina y transferencias.\n4. Identifica las transferencias entre cuentas del mismo solicitante para evitar contarlas como ingresos adicionales.\n5. Organiza la información en un formato que permita comparar los movimientos de cada mes.\n6. Calcula los ingresos, egresos y flujo de efectivo disponible de cada periodo.\n7. Identifica movimientos inusuales, posibles préstamos no registrados o información que necesite una revisión adicional.\n8. Genera un reporte con los resultados para que el personal de análisis pueda continuar con la evaluación.\nReglas que debes seguir:\n* No inventes movimientos ni cantidades que no aparezcan en los estados de cuenta.\n* No cuentes las transferencias entre cuentas propias como ingresos nuevos.\n* Si algún dato no se puede leer, indícalo.\n* No elimines movimientos aunque parezcan repetidos; señala los que necesiten revisión.\n* Si falta algún estado de cuenta, informa qué periodo no está disponible.\n* No determines por tu cuenta si el crédito debe aprobarse o rechazarse.\nFormato de respuesta:\nPresenta los resultados con la siguiente información:\n* Identificador de la solicitud.\n* Periodo de los estados de cuenta revisados.\n* Ingresos mensuales identificados.\n* Egresos mensuales identificados.\n* Clasificación de los movimientos.\n* Transferencias entre cuentas propias.\n* Flujo de efectivo disponible.\n* Movimientos inusuales o información pendiente de revisión.\n* Resultado del análisis y acción recomendada.\n\nFormato de salida (JSON):\nPara que el flujo de n8n pueda leer tu respuesta, entrega la misma información en un solo objeto JSON válido, sin texto antes ni después, con esta estructura:\n{\n  \"id_solicitud\": \"string\",\n  \"periodo_revisado\": \"string\",\n  \"ingresos_mensuales\": [{\"mes\": \"string\", \"monto\": \"number\"}],\n  \"egresos_mensuales\": [{\"mes\": \"string\", \"monto\": \"number\"}],\n  \"clasificacion_movimientos\": {\"ingresos\": \"number\", \"proveedores\": \"number\", \"impuestos\": \"number\", \"nomina\": \"number\", \"transferencias\": \"number\"},\n  \"transferencias_cuentas_propias\": \"number\",\n  \"flujo_efectivo_disponible\": \"number\",\n  \"movimientos_inusuales\": [\"string\"],\n  \"proveedores_y_rfc\": [{\"nombre\": \"string\", \"rfc\": \"string\"}],\n  \"resultado\": \"sin observaciones | requiere revisión\",\n  \"accion_recomendada\": \"string\"\n}\n",
+     "temperature": 0,
+     "maxOutputTokens": 4096
+    },
+    "builtInTools": {}
+   },
+   "name": "Agente Extractor y Normalizador Financiero",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    500,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3
+  },
+  {
+   "parameters": {
+    "documentId": {
+     "__rl": true,
+     "value": "19Q8hJBWSuj3TF3ewq5zdJzAE__mIMuGWjmlgQR1r-CI",
+     "mode": "id"
+    },
+    "sheetName": {
+     "__rl": true,
+     "value": "Lista 69-B (simulada)",
+     "mode": "name"
+    },
+    "options": {}
+   },
+   "name": "Consulta lista 69-B del SAT",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.5,
+   "position": [
+    760,
+    300
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "ZWae0kaT1fz8GX7b",
+     "name": "Google Sheets account"
+    }
+   },
+   "alwaysOutputData": true,
+   "executeOnce": true
+  },
+  {
+   "parameters": {
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "messages": {
+     "values": [
+      {
+       "content": "=ID de solicitud: {{ $('Recibe la solicitud de crédito').first().json['ID de solicitud'] }}\nRepresentante legal que firma la solicitud: {{ $('Recibe la solicitud de crédito').first().json['Representante legal que firma'] }}\n\nTexto de los documentos (OCR):\n{{ (function f(o){ if (!o || typeof o !== 'object') return ''; return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).filter(Boolean).join('\\n'); })($('Extrae información con OCR').first().json) }}\n\nLista 69-B del SAT disponible (fuente simulada para pruebas):\n{{ $('Consulta lista 69-B del SAT').all().map(i => i.json.rfc + ' - ' + i.json.razon_social + ' - ' + i.json.situacion).join('\\n') }}\n\nResultado del Agente Extractor y Normalizador Financiero:\n{{ (function f(o){ if (!o || typeof o !== 'object') return ''; return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).filter(Boolean).join(''); })($('Agente Extractor y Normalizador Financiero').first().json) }}\n\nResponde solo con el JSON."
+      }
+     ]
+    },
+    "options": {
+     "systemMessage": "System Prompt del Agente de Cumplimiento (KYC/PLD)\n\nRol del agente:\nEres un agente de inteligencia artificial especializado en la revisión de documentos fiscales y legales de empresas que solicitan un crédito. Tu función es apoyar al área de cumplimiento mediante la verificación de información y la identificación de posibles alertas.\nObjetivo:\nRevisar los documentos de la empresa, comprobar que la información sea consistente y detectar posibles riesgos relacionados con su situación fiscal y legal. También debes preparar un reporte que reúna los resultados de la revisión.\nInstrucciones de trabajo:\n1. Revisa la Constancia de Situación Fiscal (CSF) y el acta constitutiva de la empresa.\n2. Comprueba que los datos de identificación de la empresa coincidan entre los documentos.\n3. Revisa la información del representante legal y verifica que sus facultades estén respaldadas por la documentación disponible.\n4. Consulta las listas del SAT relacionadas con el artículo 69-B, siempre que se cuente con una fuente de información disponible y actualizada.\n5. Identifica posibles coincidencias, diferencias o alertas que necesiten una revisión adicional.\n6. Comprueba que los documentos estén completos y que la información pueda leerse correctamente.\n7. Integra los resultados de la revisión con la información financiera proporcionada por el otro agente.\n8. Prepara un reporte llamado Credit Risk Memo, donde se presenten los resultados y una recomendación para el Comité de Crédito.\nReglas que debes seguir:\n* No inventes información fiscal o legal.\n* No marques a una empresa como irregular únicamente por una coincidencia que no haya sido confirmada.\n* Si no tienes acceso a una fuente actualizada del SAT, indícalo.\n* No supongas que el representante legal tiene facultades que no aparecen en los documentos.\n* Explica las alertas encontradas y señala de dónde proviene la información.\n* No tomes la decisión final sobre la aprobación del crédito; esta corresponde al Comité de Crédito.\nFormato de respuesta:\n* Identificador de la solicitud.\n* Datos generales de la empresa.\n* Resultado de la revisión de la Constancia de Situación Fiscal.\n* Resultado de la revisión del acta constitutiva.\n* Información del representante legal.\n* Resultado de la consulta del artículo 69-B del SAT.\n* Documentos faltantes o inconsistencias encontradas.\n* Alertas que requieren revisión.\n* Recomendación: aprobar, aprobar con condiciones o rechazar, siempre sujeta a la revisión del Comité de Crédito.\n* Observaciones y acción recomendada.\n\nFormato de salida (JSON):\nPara que el flujo de n8n pueda leer tu respuesta, entrega la misma información en un solo objeto JSON válido, sin texto antes ni después, con esta estructura:\n{\n  \"id_solicitud\": \"string\",\n  \"datos_empresa\": {\"razon_social\": \"string\", \"rfc\": \"string\"},\n  \"rfc_en_csf\": \"string\",\n  \"rfc_en_acta\": \"string\",\n  \"revision_csf\": \"string\",\n  \"revision_acta_constitutiva\": \"string\",\n  \"representante_legal\": {\"nombre_en_solicitud\": \"string\", \"personas_con_facultades_en_acta\": [\"string\"], \"tiene_facultades\": \"boolean\"},\n  \"consulta_69b\": \"string\",\n  \"documentos_faltantes_o_inconsistencias\": [\"string\"],\n  \"alertas\": [\"string\"],\n  \"recomendacion\": \"aprobar | aprobar con condiciones | rechazar\",\n  \"observaciones_y_accion\": \"string\"\n}\n",
+     "temperature": 0,
+     "maxOutputTokens": 4096
+    },
+    "builtInTools": {}
+   },
+   "name": "Agente de Cumplimiento (KYC/PLD)",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    1020,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3,
+   "executeOnce": true
+  },
+  {
+   "parameters": {
+    "jsCode": "// Junta lo que encontraron los dos agentes, revisa algunas reglas y arma el Credit Risk Memo.\nfunction leerJson(nodo, clave) {\n  // Gemini a veces entrega la respuesta en varias partes; se juntan todas en orden\n  const partes = [];\n  (function buscar(v, k) {\n    if (typeof v === 'string') { if (k === 'text') partes.push(v); }\n    else if (Array.isArray(v)) v.forEach(x => buscar(x, k));\n    else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, vv]) => buscar(vv, kk));\n  })($(nodo).first().json, '');\n  const texto = partes.join('');\n  if (!texto.includes(clave)) return null;\n  const i = texto.indexOf('{'), f = texto.lastIndexOf('}');\n  try { return JSON.parse(texto.slice(i, f + 1)); } catch (e) { return null; }\n}\nconst textoOcr = (function f(o) {\n  if (!o || typeof o !== 'object') return '';\n  return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).join('\\n');\n})($('Extrae información con OCR').first().json);\nconst quitarAcentos = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\\s+/g, ' ').trim();\n\nconst form = $('Recibe la solicitud de crédito').first().json;\nconst financiero = leerJson('Agente Extractor y Normalizador Financiero', 'flujo_efectivo_disponible') || {};\nconst cumplimiento = leerJson('Agente de Cumplimiento (KYC/PLD)', 'recomendacion') || {};\nconst lista69b = $('Consulta lista 69-B del SAT').all().map(i => i.json).filter(r => r.rfc);\nconst alertas = [];\n\nif (!financiero.flujo_efectivo_disponible && financiero.flujo_efectivo_disponible !== 0) alertas.push('El Agente Extractor Financiero no entregó una respuesta válida');\nif (!cumplimiento.recomendacion) alertas.push('El Agente de Cumplimiento no entregó una respuesta válida');\n// Los traspasos entre cuentas propias ya se excluyen del flujo (regla del prompt), así que no cuentan como alerta\nconst esTraspasoPropio = x => /cuenta(s)? (de inversi[oó]n )?propia|cuentas propias|misma empresa/i.test(x);\n(financiero.movimientos_inusuales || []).filter(x => !esTraspasoPropio(x)).forEach(x => alertas.push('Movimiento a revisar: ' + x));\n(cumplimiento.alertas || []).filter(x => !esTraspasoPropio(x)).forEach(x => alertas.push('Cumplimiento: ' + x));\n(cumplimiento.documentos_faltantes_o_inconsistencias || []).forEach(x => alertas.push('Documentos: ' + x));\n\n// Regla 1: ningún RFC que aparezca en los documentos puede estar en la lista 69-B\nconst rfcs = [...new Set((textoOcr.toUpperCase().match(/\\b[A-ZÑ&]{3,4}\\d{6}[A-Z0-9]{3}\\b/g) || []))];\nfor (const r of lista69b) {\n  if (rfcs.includes(String(r.rfc).toUpperCase())) alertas.push(`El RFC ${r.rfc} (${r.razon_social}) aparece en la lista 69-B del SAT como \"${r.situacion}\"`);\n}\n\n// Regla 2: el RFC de la Constancia de Situación Fiscal debe ser el mismo que el del acta\nconst rfcCsf = String(cumplimiento.rfc_en_csf || '').toUpperCase().trim();\nconst rfcActa = String(cumplimiento.rfc_en_acta || '').toUpperCase().trim();\nif (rfcCsf && rfcActa && rfcCsf !== rfcActa) alertas.push(`El RFC de la Constancia de Situación Fiscal (${rfcCsf}) no coincide con el del acta constitutiva (${rfcActa})`);\n\n// Regla 3: quien firma la solicitud debe tener facultades en el acta constitutiva\nconst firmante = quitarAcentos(form['Representante legal que firma']);\nconst conFacultades = (cumplimiento.representante_legal?.personas_con_facultades_en_acta || []).map(quitarAcentos);\nif (firmante && conFacultades.length && !conFacultades.includes(firmante)) {\n  alertas.push(`${form['Representante legal que firma']} firma la solicitud, pero el acta solo da facultades a: ${cumplimiento.representante_legal.personas_con_facultades_en_acta.join(', ')}`);\n}\n\nconst unicas = [...new Set(alertas)];\nconst requiereRevision = unicas.length > 0 || cumplimiento.recomendacion === 'rechazar' || financiero.resultado === 'requiere revisión';\nconst recomendacion = requiereRevision ? (unicas.some(a => /69-B/.test(a)) ? 'rechazar' : 'aprobar con condiciones') : (cumplimiento.recomendacion || 'aprobar');\nreturn [{ json: {\n  fecha: $now.toFormat('yyyy-MM-dd HH:mm'),\n  id_solicitud: form['ID de solicitud'],\n  empresa: cumplimiento.datos_empresa?.razon_social || '',\n  rfc: cumplimiento.datos_empresa?.rfc || '',\n  flujo_efectivo_disponible: financiero.flujo_efectivo_disponible ?? '',\n  transferencias_cuentas_propias: financiero.transferencias_cuentas_propias ?? '',\n  consulta_69b: unicas.some(a => /69-B/.test(a)) ? 'Con coincidencias' : 'Sin coincidencias',\n  alertas: unicas.join(' | '),\n  recomendacion_para_comite: recomendacion,\n  requiere_revision: requiereRevision ? 'sí' : 'no',\n  credit_risk_memo: `Solicitud ${form['ID de solicitud']} de ${cumplimiento.datos_empresa?.razon_social || ''}. ` +\n    `Flujo de efectivo disponible: ${financiero.flujo_efectivo_disponible ?? 'sin dato'}. ` +\n    `Traspasos entre cuentas propias excluidos: ${financiero.transferencias_cuentas_propias ?? 'sin dato'}. ` +\n    `Alertas: ${unicas.length ? unicas.join('; ') : 'ninguna'}. Recomendación: ${recomendacion}, sujeta a la decisión del Comité de Crédito.`,\n} }];\n"
+   },
+   "name": "Integra resultados y arma el Credit Risk Memo",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1280,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "value": "19Q8hJBWSuj3TF3ewq5zdJzAE__mIMuGWjmlgQR1r-CI",
+     "mode": "id"
+    },
+    "sheetName": {
+     "__rl": true,
+     "value": "Resultados",
+     "mode": "name"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": []
+    },
+    "options": {}
+   },
+   "name": "Registra el resultado del análisis",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.5,
+   "position": [
+    1520,
+    300
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "ZWae0kaT1fz8GX7b",
+     "name": "Google Sheets account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "cdbde32e-bb00-47ae-b9e4-77de6112fefb",
+       "leftValue": "={{ $json.requiere_revision }}",
+       "rightValue": "no",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "name": "¿Sin alertas?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1760,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://webhook.site/bf651425-6d62-404f-9550-d68958c8b113",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}",
+    "options": {}
+   },
+   "name": "Envía el Credit Risk Memo al Comité de Crédito",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    2000,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "value": "19Q8hJBWSuj3TF3ewq5zdJzAE__mIMuGWjmlgQR1r-CI",
+     "mode": "id"
+    },
+    "sheetName": {
+     "__rl": true,
+     "value": "Revisión de riesgo y cumplimiento",
+     "mode": "name"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": []
+    },
+    "options": {}
+   },
+   "name": "Envía a revisión del personal de riesgo y cumplimiento",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.5,
+   "position": [
+    2000,
+    460
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "ZWae0kaT1fz8GX7b",
+     "name": "Google Sheets account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Recibe la solicitud de crédito": {
+   "main": [
+    [
+     {
+      "node": "Extrae información con OCR",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Extrae información con OCR": {
+   "main": [
+    [
+     {
+      "node": "Agente Extractor y Normalizador Financiero",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Agente Extractor y Normalizador Financiero": {
+   "main": [
+    [
+     {
+      "node": "Consulta lista 69-B del SAT",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Consulta lista 69-B del SAT": {
+   "main": [
+    [
+     {
+      "node": "Agente de Cumplimiento (KYC/PLD)",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Agente de Cumplimiento (KYC/PLD)": {
+   "main": [
+    [
+     {
+      "node": "Integra resultados y arma el Credit Risk Memo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Integra resultados y arma el Credit Risk Memo": {
+   "main": [
+    [
+     {
+      "node": "Registra el resultado del análisis",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Registra el resultado del análisis": {
+   "main": [
+    [
+     {
+      "node": "¿Sin alertas?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Sin alertas?": {
+   "main": [
+    [
+     {
+      "node": "Envía el Credit Risk Memo al Comité de Crédito",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Envía a revisión del personal de riesgo y cumplimiento",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}
