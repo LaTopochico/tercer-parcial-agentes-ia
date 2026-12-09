@@ -1,0 +1,53 @@
+[
+  {
+    "carpeta": "limpios/01-LAE-2026-00101",
+    "id_embarque": "LAE-2026-00101",
+    "tipo": "limpio",
+    "estatus": "APROBADO",
+    "webhook": true,
+    "campo_error": null
+  },
+  {
+    "carpeta": "limpios/02-LAE-2026-00102",
+    "id_embarque": "LAE-2026-00102",
+    "tipo": "limpio",
+    "estatus": "APROBADO",
+    "webhook": true,
+    "campo_error": null
+  },
+  {
+    "carpeta": "limpios/03-LAE-2026-00103",
+    "id_embarque": "LAE-2026-00103",
+    "tipo": "limpio",
+    "estatus": "APROBADO",
+    "webhook": true,
+    "campo_error": null
+  },
+  {
+    "carpeta": "trampas/04-LAE-2026-00104",
+    "id_embarque": "LAE-2026-00104",
+    "tipo": "trampa",
+    "estatus": "REVISION_HUMANA",
+    "webhook": false,
+    "campo_error": "rfc_receptor",
+    "motivo": "Homoclave inválida: el último carácter 'Z' no es dígito ni 'A'; además no coincide con el ERP (MFP980225K21)."
+  },
+  {
+    "carpeta": "trampas/05-LAE-2026-00105",
+    "id_embarque": "LAE-2026-00105",
+    "tipo": "trampa",
+    "estatus": "REVISION_HUMANA",
+    "webhook": false,
+    "campo_error": "peso_bruto_total",
+    "motivo": "Carta Porte declara 4,200 kg y la remisión suma 4,000 kg: diferencia de 5 %, mayor a la tolerancia de 3 %."
+  },
+  {
+    "carpeta": "trampas/06-LAE-2026-00106",
+    "id_embarque": "LAE-2026-00106",
+    "tipo": "trampa",
+    "estatus": "REVISION_HUMANA",
+    "webhook": false,
+    "campo_error": "material_peligroso",
+    "motivo": "Diésel (clave 15101505, ONU 1202) es material peligroso y la Carta Porte lo declara como 'No'."
+  }
+]
