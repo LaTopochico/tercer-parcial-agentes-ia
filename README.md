@@ -1,4 +1,4 @@
-# Tercer parcial – Agentes de IA con Lean Six Sigma
+# Tercer parcial – Agentes de IA 
 
 | Caso | Empresa | Estado |
 |---|---|---|
