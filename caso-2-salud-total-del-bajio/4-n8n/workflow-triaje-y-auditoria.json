@@ -1,0 +1,418 @@
+{
+ "name": "Agentes de Triaje y Auditoría de Cuenta - Salud Total del Bajío",
+ "nodes": [
+  {
+   "parameters": {
+    "formTitle": "Revisión de expediente - Salud Total del Bajío",
+    "formDescription": "Sube la nota de alta, la póliza y el estado de cuenta del paciente.",
+    "formFields": {
+     "values": [
+      {
+       "fieldLabel": "ID de expediente",
+       "placeholder": "STB-2026-0201",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Nota de alta",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Poliza",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      },
+      {
+       "fieldLabel": "Estado de cuenta",
+       "fieldType": "file",
+       "multipleFiles": false,
+       "acceptFileTypes": ".pdf,.jpg,.jpeg,.png",
+       "requiredField": true
+      }
+     ]
+    },
+    "options": {}
+   },
+   "name": "Recibe el expediente del paciente",
+   "type": "n8n-nodes-base.formTrigger",
+   "typeVersion": 2.2,
+   "position": [
+    0,
+    300
+   ],
+   "webhookId": "9cfaa949-0563-4a32-adaf-6ae3ce777c7e"
+  },
+  {
+   "parameters": {
+    "resource": "document",
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "text": "Transcribe todo el texto de estos documentos (nota de alta médica, póliza y estado de cuenta) tal como aparece, renglón por renglón y con todas las filas de las tablas. Si algo no se puede leer escribe [ILEGIBLE]. No agregues nada que no esté en el documento.",
+    "inputType": "binary",
+    "binaryPropertyName": "Nota_de_alta, Poliza, Estado_de_cuenta",
+    "options": {
+     "maxOutputTokens": 8192
+    }
+   },
+   "name": "Extrae información con OCR",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    240,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3
+  },
+  {
+   "parameters": {
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "messages": {
+     "values": [
+      {
+       "content": "=ID de expediente: {{ $('Recibe el expediente del paciente').first().json['ID de expediente'] }}\n\nTexto de los documentos (OCR):\n{{ (function f(o){ if (!o || typeof o !== 'object') return ''; return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).filter(Boolean).join('\\n'); })($('Extrae información con OCR').first().json) }}\n\nResponde solo con el JSON."
+      }
+     ]
+    },
+    "options": {
+     "systemMessage": "System Prompt del Agente de Triaje Clínico-Administrativo\n\nRol del agente:\nEres un agente de inteligencia artificial encargado de revisar expedientes clínicos y administrativos de un hospital. Tu trabajo es apoyar al personal en la preparación de documentos que se envían a las aseguradoras.\nObjetivo:\nRevisar la información del paciente, comprobar que los datos estén completos y verificar que exista relación entre el diagnóstico, los procedimientos realizados y la cobertura de la póliza. También debes preparar un borrador de la Carta Pase.\nInstrucciones de trabajo:\n1. Revisa los documentos proporcionados, como notas médicas, diagnósticos, resultados de laboratorio y datos de la póliza.\n2. Identifica el diagnóstico registrado y revisa que el código CIE-10 corresponda con la información disponible.\n3. Revisa los códigos CPT de los procedimientos realizados y compáralos con los servicios registrados.\n4. Comprueba las condiciones de cobertura de la póliza utilizando la información proporcionada.\n5. Identifica datos faltantes, errores o información que no coincida entre los documentos.\n6. Prepara un borrador de la Carta Pase con los datos disponibles para la aseguradora.\n7. Si encuentras alguna inconsistencia o no tienes información suficiente, explica el problema y envía el expediente a revisión del personal responsable.\nReglas que debes seguir:\n* No inventes datos ni completes información que no aparezca en los documentos.\n* No supongas que un procedimiento está cubierto si la póliza no lo confirma.\n* Si un documento está incompleto o no se puede leer, indícalo.\n* No modifiques diagnósticos ni indicaciones médicas.\n* No tomes decisiones médicas ni autorices por tu cuenta la cobertura de un servicio.\n* La revisión y autorización final corresponde al personal responsable del hospital.\nFormato de respuesta:\nPresenta los resultados de cada revisión con la siguiente información:\n* Identificador del expediente.\n* Datos del paciente disponibles.\n* Diagnóstico y código CIE-10.\n* Procedimientos y códigos CPT.\n* Resultado de la revisión de cobertura.\n* Datos faltantes o inconsistencias encontradas.\n* Borrador de la Carta Pase.\n* Estado de la revisión: correcto, requiere corrección o pendiente de revisión humana.\n* Acción recomendada.\n\nFormato de salida (JSON):\nPara que el flujo de n8n pueda leer tu respuesta, entrega la misma información en un solo objeto JSON válido, sin texto antes ni después, con esta estructura:\n{\n  \"id_expediente\": \"string\",\n  \"datos_paciente\": {\"nombre\": \"string\", \"poliza\": \"string\", \"aseguradora\": \"string\"},\n  \"diagnostico\": {\"descripcion\": \"string\", \"cie10\": \"string\"},\n  \"procedimientos\": [{\"descripcion\": \"string\", \"cpt\": \"string\"}],\n  \"revision_cobertura\": \"string\",\n  \"inconsistencias\": [\"string\"],\n  \"borrador_carta_pase\": \"string\",\n  \"estado_revision\": \"correcto | requiere corrección | pendiente de revisión humana\",\n  \"accion_recomendada\": \"string\"\n}\n",
+     "temperature": 0,
+     "maxOutputTokens": 4096
+    },
+    "builtInTools": {}
+   },
+   "name": "Agente de Triaje Clínico-Administrativo",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    500,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3
+  },
+  {
+   "parameters": {
+    "modelId": {
+     "__rl": true,
+     "mode": "list",
+     "value": "models/gemini-flash-lite-latest",
+     "cachedResultName": "models/gemini-flash-lite-latest"
+    },
+    "messages": {
+     "values": [
+      {
+       "content": "=ID de expediente: {{ $('Recibe el expediente del paciente').first().json['ID de expediente'] }}\n\nTexto de los documentos (OCR):\n{{ (function f(o){ if (!o || typeof o !== 'object') return ''; return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).filter(Boolean).join('\\n'); })($('Extrae información con OCR').first().json) }}\n\nAnota cada renglón del estado de cuenta en cargos_revisados, aunque se repita. Responde solo con el JSON."
+      }
+     ]
+    },
+    "options": {
+     "systemMessage": "System Prompt del Agente Auditor de Cuenta\n\nRol del agente:\nEres un agente de inteligencia artificial especializado en revisar los cargos y servicios registrados durante la atención de un paciente en el hospital. Tu función es apoyar al personal administrativo para detectar errores antes de enviar el expediente a la aseguradora.\nObjetivo:\nRevisar que los cargos registrados en enfermería, farmacia, laboratorio y quirófano coincidan con la información clínica del paciente y que cuenten con una justificación dentro de su expediente.\nInstrucciones de trabajo:\n1. Revisa las notas de enfermería, los registros de farmacia, los resultados de laboratorio y los cargos de quirófano.\n2. Compara los servicios y materiales registrados con la información clínica disponible.\n3. Identifica posibles cargos duplicados o servicios que no coincidan con los registros del paciente.\n4. Revisa si los medicamentos y materiales utilizados cuentan con una justificación en las notas médicas o de enfermería.\n5. Señala los cargos que puedan necesitar una explicación adicional antes de enviarse a la aseguradora.\n6. Genera un reporte con los errores o inconsistencias encontradas.\n7. Si la información está incompleta o existe alguna duda, envía el expediente al personal responsable para que realice una revisión.\nReglas que debes seguir:\n* No elimines ni modifiques cargos por tu cuenta.\n* No inventes justificaciones para los servicios registrados.\n* No marques un cargo como incorrecto si no existe información suficiente para comprobarlo.\n* Si encuentras diferencias entre los registros, explica claramente cuáles son.\n* No tomes decisiones clínicas ni sustituyas la revisión del personal médico.\n* La autorización final de los cargos corresponde al personal responsable del hospital.\nFormato de respuesta:\nPresenta los resultados de cada revisión con la siguiente información:\n* Identificador del expediente.\n* Servicios y cargos revisados.\n* Cargos que coinciden con los registros clínicos.\n* Posibles cargos duplicados.\n* Cargos sin justificación suficiente.\n* Inconsistencias encontradas.\n* Estado de la revisión: correcto, requiere corrección o pendiente de revisión humana.\n* Acción recomendada.\n\nFormato de salida (JSON):\nPara que el flujo de n8n pueda leer tu respuesta, entrega la misma información en un solo objeto JSON válido, sin texto antes ni después, con esta estructura:\n{\n  \"id_expediente\": \"string\",\n  \"cargos_revisados\": [{\"fecha\": \"string\", \"concepto\": \"string\", \"area\": \"string\", \"importe\": \"string\"}],\n  \"cargos_que_coinciden\": [\"string\"],\n  \"posibles_cargos_duplicados\": [\"string\"],\n  \"cargos_sin_justificacion\": [\"string\"],\n  \"inconsistencias\": [\"string\"],\n  \"estado_revision\": \"correcto | requiere corrección | pendiente de revisión humana\",\n  \"accion_recomendada\": \"string\"\n}\n",
+     "temperature": 0,
+     "maxOutputTokens": 4096
+    },
+    "builtInTools": {}
+   },
+   "name": "Agente Auditor de Cuenta",
+   "type": "@n8n/n8n-nodes-langchain.googleGemini",
+   "typeVersion": 1.2,
+   "position": [
+    760,
+    300
+   ],
+   "credentials": {
+    "googlePalmApi": {
+     "id": "RJvlROS9tPgz23Uk",
+     "name": "Google Gemini(PaLM) Api account"
+    }
+   },
+   "retryOnFail": true,
+   "maxTries": 3
+  },
+  {
+   "parameters": {
+    "jsCode": "// Junta las respuestas de los dos agentes y revisa algunas reglas básicas\n// antes de decidir si el expediente puede seguir o necesita corrección.\nfunction leerJson(nodo, clave) {\n  // Gemini a veces entrega la respuesta en varias partes; se juntan todas en orden\n  const partes = [];\n  (function buscar(v, k) {\n    if (typeof v === 'string') { if (k === 'text') partes.push(v); }\n    else if (Array.isArray(v)) v.forEach(x => buscar(x, k));\n    else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, vv]) => buscar(vv, kk));\n  })($(nodo).first().json, '');\n  const texto = partes.join('');\n  if (!texto.includes(clave)) return null;\n  const i = texto.indexOf('{'), f = texto.lastIndexOf('}');\n  try { return JSON.parse(texto.slice(i, f + 1)); } catch (e) { return null; }\n}\nconst textoOcr = (function f(o) {\n  if (!o || typeof o !== 'object') return '';\n  return Object.entries(o).map(([k, v]) => k === 'text' && typeof v === 'string' ? v : f(v)).join('\\n');\n})($('Extrae información con OCR').first().json);\n\nconst form = $('Recibe el expediente del paciente').first().json;\nconst triaje = leerJson('Agente de Triaje Clínico-Administrativo', 'estado_revision') || {};\nconst auditor = leerJson('Agente Auditor de Cuenta', 'cargos_revisados') || {};\nconst problemas = [];\n\nif (!triaje.estado_revision) problemas.push('El Agente de Triaje no entregó una respuesta válida');\nif (!auditor.estado_revision) problemas.push('El Agente Auditor de Cuenta no entregó una respuesta válida');\n(triaje.inconsistencias || []).forEach(x => problemas.push('Triaje: ' + x));\n(auditor.posibles_cargos_duplicados || []).forEach(x => problemas.push('Cargo duplicado: ' + x));\n(auditor.cargos_sin_justificacion || []).forEach(x => problemas.push('Cargo sin justificación: ' + x));\n(auditor.inconsistencias || []).forEach(x => problemas.push('Auditor: ' + x));\n\n// Regla 1: antibióticos de alto espectro solo con antibiograma o cultivo (condición de la póliza)\nconst altoEspectro = ['meropenem', 'imipenem', 'ertapenem', 'vancomicina', 'linezolid'];\nconst conceptos = (auditor.cargos_revisados || []).map(c => String(c.concepto || '').toLowerCase());\nconst tieneCultivo = conceptos.some(c => /antibiograma|cultivo/.test(c));\nfor (const a of altoEspectro) {\n  if (conceptos.some(c => c.includes(a)) && !tieneCultivo) problemas.push(`Se cobra ${a} (antibiótico de alto espectro) sin antibiograma ni cultivo que lo justifique`);\n}\n\n// Regla 2: el código CPT debe corresponder al diagnóstico CIE-10\nconst cptPorDiagnostico = {\n  'K35': ['44970', '44950', '44960'],          // apendicitis -> apendicectomía\n  'K80': ['47562', '47563', '47600'], 'K81': ['47562', '47563', '47600'], // vesícula -> colecistectomía\n  'J18': ['71045', '71046', '71047'],          // neumonía -> radiografía de tórax\n  'N39': ['81001', '81003', '87086'],          // infección urinaria -> examen de orina / urocultivo\n  'K57': ['74176', '74177', '74178'],          // diverticulitis -> tomografía de abdomen\n};\nconst cie = String(triaje.diagnostico?.cie10 || (textoOcr.match(/\\b[A-Z]\\d{2}\\.\\d{1,2}\\b/) || [''])[0]).toUpperCase();\nconst permitidos = cptPorDiagnostico[cie.slice(0, 3)];\nconst cpts = (triaje.procedimientos || []).map(p => String(p.cpt || '').trim()).filter(Boolean);\nif (permitidos) for (const c of cpts) {\n  if (!permitidos.includes(c)) problemas.push(`El código CPT ${c} no corresponde al diagnóstico ${cie}`);\n}\n\n// Regla 3: cargos duplicados (mismo concepto, fecha e importe en el estado de cuenta)\nconst vistos = {};\nfor (const c of auditor.cargos_revisados || []) {\n  const k = [c.fecha, String(c.concepto).toLowerCase().trim(), c.importe].join('|');\n  vistos[k] = (vistos[k] || 0) + 1;\n}\nfor (const [k, n] of Object.entries(vistos)) {\n  if (n > 1 && !problemas.some(p => p.startsWith('Cargo duplicado'))) problemas.push('Cargo duplicado: ' + k.split('|')[1] + ' (' + n + ' veces)');\n}\n\nconst correcto = triaje.estado_revision === 'correcto' && auditor.estado_revision === 'correcto' && problemas.length === 0;\nreturn [{ json: {\n  fecha: $now.toFormat('yyyy-MM-dd HH:mm'),\n  id_expediente: form['ID de expediente'],\n  paciente: triaje.datos_paciente?.nombre || '',\n  diagnostico_cie10: (triaje.diagnostico?.descripcion || '') + ' (' + cie + ')',\n  procedimientos_cpt: (triaje.procedimientos || []).map(p => `${p.descripcion} (${p.cpt})`).join('; '),\n  estado_triaje: triaje.estado_revision || 'sin respuesta',\n  estado_auditor: auditor.estado_revision || 'sin respuesta',\n  estado_final: correcto ? 'correcto' : 'requiere corrección',\n  problemas_detectados: [...new Set(problemas)].join(' | '),\n  accion_recomendada: correcto\n    ? 'Enviar al personal responsable para autorizar la Carta Pase'\n    : 'Enviar al personal administrativo para corregir: ' + [...new Set(problemas)].slice(0, 3).join('; '),\n  borrador_carta_pase: correcto ? (triaje.borrador_carta_pase || '') : '',\n} }];\n"
+   },
+   "name": "Integra los resultados de ambos agentes",
+   "type": "n8n-nodes-base.code",
+   "typeVersion": 2,
+   "position": [
+    1020,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "value": "1da_Cxv8Ixefe23xAkOSItyZOuXQxp5nUlhG32pk02Eg",
+     "mode": "id"
+    },
+    "sheetName": {
+     "__rl": true,
+     "value": "Resultados",
+     "mode": "name"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": []
+    },
+    "options": {}
+   },
+   "name": "Registra el resultado de la revisión",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.5,
+   "position": [
+    1260,
+    300
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "ZWae0kaT1fz8GX7b",
+     "name": "Google Sheets account"
+    }
+   }
+  },
+  {
+   "parameters": {
+    "conditions": {
+     "options": {
+      "caseSensitive": true,
+      "leftValue": "",
+      "typeValidation": "loose",
+      "version": 2
+     },
+     "conditions": [
+      {
+       "id": "f22d2c94-f962-4b38-802f-77abc1d2a8c1",
+       "leftValue": "={{ $json.estado_final }}",
+       "rightValue": "correcto",
+       "operator": {
+        "type": "string",
+        "operation": "equals"
+       }
+      }
+     ],
+     "combinator": "and"
+    },
+    "options": {}
+   },
+   "name": "¿Expediente correcto?",
+   "type": "n8n-nodes-base.if",
+   "typeVersion": 2.2,
+   "position": [
+    1500,
+    300
+   ]
+  },
+  {
+   "parameters": {
+    "assignments": {
+     "assignments": [
+      {
+       "id": "76c5ed41-9793-4080-9a98-4b765179d952",
+       "name": "estado",
+       "value": "Expediente completo, pendiente de autorización",
+       "type": "string"
+      },
+      {
+       "id": "ffe80b4f-521b-41c4-9b2f-5a2ff3b24108",
+       "name": "fecha_envio",
+       "value": "={{ $now.toISO() }}",
+       "type": "string"
+      }
+     ]
+    },
+    "includeOtherFields": true,
+    "options": {}
+   },
+   "name": "Prepara expediente completo y borrador de Carta Pase",
+   "type": "n8n-nodes-base.set",
+   "typeVersion": 3.4,
+   "position": [
+    1740,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "method": "POST",
+    "url": "https://webhook.site/bf651425-6d62-404f-9550-d68958c8b113",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}",
+    "options": {}
+   },
+   "name": "Envía al personal responsable para autorizar",
+   "type": "n8n-nodes-base.httpRequest",
+   "typeVersion": 4.2,
+   "position": [
+    1980,
+    160
+   ]
+  },
+  {
+   "parameters": {
+    "operation": "append",
+    "documentId": {
+     "__rl": true,
+     "value": "1da_Cxv8Ixefe23xAkOSItyZOuXQxp5nUlhG32pk02Eg",
+     "mode": "id"
+    },
+    "sheetName": {
+     "__rl": true,
+     "value": "Revisión administrativa",
+     "mode": "name"
+    },
+    "columns": {
+     "mappingMode": "autoMapInputData",
+     "value": {},
+     "matchingColumns": [],
+     "schema": []
+    },
+    "options": {}
+   },
+   "name": "Envía a revisión del personal administrativo",
+   "type": "n8n-nodes-base.googleSheets",
+   "typeVersion": 4.5,
+   "position": [
+    1740,
+    460
+   ],
+   "credentials": {
+    "googleSheetsOAuth2Api": {
+     "id": "ZWae0kaT1fz8GX7b",
+     "name": "Google Sheets account"
+    }
+   }
+  }
+ ],
+ "connections": {
+  "Recibe el expediente del paciente": {
+   "main": [
+    [
+     {
+      "node": "Extrae información con OCR",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Extrae información con OCR": {
+   "main": [
+    [
+     {
+      "node": "Agente de Triaje Clínico-Administrativo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Agente de Triaje Clínico-Administrativo": {
+   "main": [
+    [
+     {
+      "node": "Agente Auditor de Cuenta",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Agente Auditor de Cuenta": {
+   "main": [
+    [
+     {
+      "node": "Integra los resultados de ambos agentes",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Integra los resultados de ambos agentes": {
+   "main": [
+    [
+     {
+      "node": "Registra el resultado de la revisión",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Registra el resultado de la revisión": {
+   "main": [
+    [
+     {
+      "node": "¿Expediente correcto?",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "¿Expediente correcto?": {
+   "main": [
+    [
+     {
+      "node": "Prepara expediente completo y borrador de Carta Pase",
+      "type": "main",
+      "index": 0
+     }
+    ],
+    [
+     {
+      "node": "Envía a revisión del personal administrativo",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  },
+  "Prepara expediente completo y borrador de Carta Pase": {
+   "main": [
+    [
+     {
+      "node": "Envía al personal responsable para autorizar",
+      "type": "main",
+      "index": 0
+     }
+    ]
+   ]
+  }
+ },
+ "settings": {
+  "executionOrder": "v1"
+ }
+}
