@@ -36,7 +36,7 @@ La regla 5 la agregamos durante las pruebas: Gemini solo no detectó que el dié
 
 ## Pruebas (6 expedientes)
 
-Todos los documentos son simulados y llevan la marca "SIMULADO – USO ACADÉMICO".
+Todos los documentos son de prueba, con empresas y datos ficticios.
 
 | Expediente | Tipo | Error escondido | Resultado | Lo detectó |
 |---|---|---|---|---|
